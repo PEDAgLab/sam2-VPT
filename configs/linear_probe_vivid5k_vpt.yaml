@@ -1,0 +1,103 @@
+# @package _global_
+
+# Model configuration for SAM2 Linear Probe with VPT Training
+model:
+  _target_: sam2.modeling.linear_probe.build_sam2_linear_probe
+  backbone_config:
+    embed_dim: 112
+    num_heads: 2
+    stages: [2, 3, 16, 3]
+    dim_mul: 2.0
+    head_mul: 2.0
+    window_pos_embed_bkg_spatial_size: [14, 14]
+    window_spec: [8, 4, 14, 7]
+    global_att_blocks: [12, 16, 20]
+    return_interm_layers: true
+  head_config:
+    input_dim: 896
+    output_dim: 1
+  freeze_backbone: true
+  vpt_enabled: true
+  vpt_num_tokens: 64
+  # VPT Training Configuration
+  train_vpt: true  # Enable VPT training
+  vpt_lr_multiplier: 0.1  # Lower learning rate for VPT parameters
+
+# Dataset configuration
+dataset:
+  _target_: training.linear_probe.vivid5k_dataset.ViViD5kDataset
+  annotation_path: /media/jonathan/datadisk1/vivid-5k/ViViD-5k/data/anns/instances_updated_fixed_clean_robust_no_corrupted.json
+  image_dir: /media/jonathan/datadisk1/vivid-5k/ViViD-5k/data/images/
+  split: train
+  image_size: 1024
+  max_objects_per_image: 10
+
+# Data loader configuration
+dataloader:
+  batch_size: 4  # Reduced for full dataset (was 32)
+  num_workers: 16  # Reduced for full dataset (was 16)
+  shuffle: true
+  pin_memory: true
+  drop_last: true
+
+# Validation dataset
+val_dataset:
+  _target_: training.linear_probe.vivid5k_dataset.ViViD5kDataset
+  annotation_path: /media/jonathan/datadisk1/vivid-5k/ViViD-5k/data/anns/instances_updated_fixed_clean_robust_no_corrupted.json
+  image_dir: /media/jonathan/datadisk1/vivid-5k/ViViD-5k/data/images/
+  split: val
+  image_size: 1024
+  max_objects_per_image: 10
+
+# Validation data loader
+val_dataloader:
+  batch_size: 8  # Keep same for validation
+  num_workers: 4  # Keep same for validation
+  shuffle: false
+  pin_memory: true
+  drop_last: false
+
+# Loss function
+loss:
+  _target_: training.linear_probe.losses.BinarySegmentationLoss
+  loss_type: bce_dice
+  dice_weight: 0.5
+  bce_weight: 0.5
+
+# Optimizer
+optimizer:
+  _target_: torch.optim.AdamW
+  lr: 0.0001
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+
+# Learning rate scheduler
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  T_max: 100
+  #eta_min: 0.000001
+  eta_min: 0.00008
+
+# Training configuration
+training:
+  num_epochs: 500
+  save_freq: 5
+  val_freq: 1
+  log_freq: 10  # Log every 10 batches for reasonable frequency
+  checkpoint_dir: checkpoints/linear_probe
+  vpt_checkpoint_dir: checkpoints/vpt  # Directory for VPT weights
+  best_metric: val_dice_score
+  save_best_only: true
+  save_vpt_separately: true  # Save VPT weights separately
+
+# Device configuration
+device: cuda
+
+# Mixed precision
+use_amp: true
+
+# Logging
+logging:
+  log_dir: logs/linear_probe_vpt
+  tensorboard: true
+  wandb: false

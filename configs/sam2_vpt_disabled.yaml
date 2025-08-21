@@ -1,0 +1,149 @@
+# SAM2 Configuration with VPT Disabled
+# This configuration ensures that the base SAM2 functionality works correctly
+# without any VPT modifications.
+
+model:
+  type: "sam2"
+  
+  # Image encoder configuration
+  image_encoder:
+    type: "hiera"
+    embed_dim: 96
+    num_heads: 1
+    drop_path_rate: 0.0
+    q_pool: 3
+    q_stride: [2, 2]
+    stages: [2, 3, 16, 3]
+    dim_mul: 2.0
+    head_mul: 2.0
+    window_pos_embed_bkg_spatial_size: [14, 14]
+    window_spec: [8, 4, 14, 7]
+    global_att_blocks: [12, 16, 20]
+    return_interm_layers: true
+    
+    # VPT configuration - DISABLED
+    vpt:
+      enabled: false
+      num_tokens: 16  # Not used when disabled
+      init_scale: 1e-3
+      init_method: "normal"
+      weights_path: null
+  
+  # Mask decoder configuration
+  mask_decoder:
+    type: "sam2"
+    transformer_dim: 256
+    transformer_depth: 2
+    num_multimask_outputs: 3
+    iou_head_depth: 3
+    iou_head_hidden_dim: 256
+  
+  # Prompt encoder configuration
+  prompt_encoder:
+    type: "sam2"
+    embed_dim: 256
+    image_embedding_size: [64, 64]
+    input_image_size: [1024, 1024]
+    mask_in_chans: 16
+
+# Training configuration
+training:
+  batch_size: 1
+  learning_rate: 1e-4
+  weight_decay: 0.01
+  num_epochs: 100
+  
+  # Optimizer configuration
+  optimizer:
+    type: "AdamW"
+    lr: 1e-4
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+    eps: 1e-8
+  
+  # Learning rate scheduler
+  scheduler:
+    type: "cosine"
+    warmup_epochs: 5
+    min_lr: 1e-6
+
+# Data configuration
+data:
+  train_dataset:
+    type: "coco"
+    root: "/path/to/coco/dataset"
+    ann_file: "annotations/instances_train2017.json"
+    transform:
+      - type: "resize"
+        size: [1024, 1024]
+      - type: "to_tensor"
+      - type: "normalize"
+        mean: [0.485, 0.456, 0.406]
+        std: [0.229, 0.224, 0.225]
+  
+  val_dataset:
+    type: "coco"
+    root: "/path/to/coco/dataset"
+    ann_file: "annotations/instances_val2017.json"
+    transform:
+      - type: "resize"
+        size: [1024, 1024]
+      - type: "to_tensor"
+      - type: "normalize"
+        mean: [0.485, 0.456, 0.406]
+        std: [0.229, 0.224, 0.225]
+
+# Loss configuration
+loss:
+  type: "sam2"
+  focal_alpha: 0.25
+  focal_gamma: 2.0
+  dice_weight: 1.0
+  ce_weight: 1.0
+
+# Evaluation configuration
+evaluation:
+  metrics: ["mAP", "IoU"]
+  iou_thresholds: [0.5, 0.75]
+  max_detections: 100
+
+# Logging configuration
+logging:
+  level: "INFO"
+  save_dir: "./logs"
+  log_interval: 100
+  save_interval: 1000
+
+# Checkpoint configuration
+checkpoint:
+  save_dir: "./checkpoints"
+  save_interval: 5000
+  keep_last_n: 5
+  save_best: true
+  metric: "mAP"
+
+# Device configuration
+device:
+  type: "auto"  # auto, cpu, cuda
+  num_gpus: 1
+  mixed_precision: true
+
+# VPT-specific configuration (disabled)
+vpt:
+  enabled: false
+  num_tokens: 16
+  init_scale: 1e-3
+  init_method: "normal"
+  weights_path: null
+  
+  # Training configuration for VPT (not used when disabled)
+  training:
+    learning_rate: 1e-3
+    weight_decay: 1e-4
+    optimizer: "AdamW"
+  
+  # Memory estimation
+  memory:
+    estimate_overhead: false
+    batch_size: 1
+    sequence_length: 4096
